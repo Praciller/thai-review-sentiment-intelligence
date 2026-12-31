@@ -177,6 +177,14 @@ def train_transformer(
         compute_metrics=compute_metrics_for_trainer,
     )
     trainer.train()
+    validation_output = trainer.predict(datasets_by_split["validation"])
+    validation_metrics = compute_classification_metrics(
+        [id_to_label[int(index)] for index in validation_output.label_ids],
+        [
+            id_to_label[int(index)]
+            for index in np.argmax(validation_output.predictions, axis=-1)
+        ],
+    )
     test_output = trainer.predict(datasets_by_split["test"])
     predicted_ids = np.argmax(test_output.predictions, axis=-1)
     probability_matrix = softmax(test_output.predictions, axis=-1)
@@ -191,7 +199,8 @@ def train_transformer(
         "seed": seed,
         "epochs": epochs,
         "batch_size": batch_size,
-        **metrics,
+        "validation": validation_metrics,
+        "test": metrics,
     }
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -274,7 +283,8 @@ def main() -> None:
     )
     print(
         f"Saved Transformer checkpoint to {args.output_dir}; "
-        f"macro F1={metrics['macro_f1']:.4f}"
+        f"validation macro F1={metrics['validation']['macro_f1']:.4f}, "
+        f"test macro F1={metrics['test']['macro_f1']:.4f}"
     )
 
 
