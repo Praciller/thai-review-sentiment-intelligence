@@ -39,4 +39,5 @@ and call the already-loaded predictor.
 
 `data/processed/split_manifest.csv` is the comparison contract. Both model
 families reuse the same row IDs for train, validation, and test. Model selection
-uses macro F1 because the question class is much smaller than neutral.
+uses validation macro F1, and test is scored only for the selected model. The metric
+is macro F1 because the question class is much smaller than neutral.

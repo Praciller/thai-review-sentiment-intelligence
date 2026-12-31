@@ -15,6 +15,18 @@ Metrics:
 
 Macro F1 is the model-selection metric because the dataset is imbalanced.
 
+Each split has one job:
+
+- Train: fit every candidate.
+- Validation: compare candidates and choose one.
+- Test: score the chosen model once, and publish that score even if it is lower.
+
+Earlier versions compared the baselines on test and published the winning test
+score. Picking the highest of several test scores biases it upward, so
+`train_baseline` no longer scores unselected candidates on test. The Transformer
+path chooses its checkpoint on validation and saves `validation` and `test`
+metrics separately. `evaluate_model` compares model families on validation.
+
 ## Baselines
 
 1. Word unigram/bigram TF-IDF plus class-balanced Logistic Regression.

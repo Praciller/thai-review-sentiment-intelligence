@@ -16,8 +16,10 @@ not a calibrated probability.
 
 The evaluated ML baseline uses word unigram/bigram TF-IDF with class-balanced
 Logistic Regression. A calibrated Linear SVM is compared on the same seed-42
-stratified split. Logistic Regression was selected by macro F1: 0.5731 on the
-documented Wisesight test split. See `reports/baseline_classification_report.md`
+stratified split. Logistic Regression was selected by validation macro F1
+(0.5854, against 0.5151 for the SVM). It was then scored on the test split, with
+a macro F1 of 0.5720. Choosing a model by its test score would make that score
+optimistic, so test plays no part in the choice. See `reports/baseline_classification_report.md`
 and `reports/model_comparison.md`; these figures do not establish performance on
 new business data.
 
