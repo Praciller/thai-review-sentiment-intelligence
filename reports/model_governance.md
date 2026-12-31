@@ -1,25 +1,26 @@
 # Model Governance
 
 - Selected production model: `logistic_regression`
-- Selection metric: `macro_f1` (0.5731)
-- Accuracy: 0.6545
+- Selected by: validation `macro_f1` (0.5854)
+- Test macro F1: 0.5720
+- Test accuracy: 0.6548
 - Human-review threshold: 0.70
 - Low-confidence synthetic review count: 4
 
-Macro F1 is the selection metric because each sentiment class contributes equally despite strong class imbalance. Accuracy favors the majority-heavy SVM, while macro F1 better exposes weak minority-class behavior.
+Macro F1 is the selection metric because each sentiment class contributes equally despite strong class imbalance. Accuracy favors the majority-heavy SVM, while macro F1 better exposes weak minority-class behavior. The test split is scored only after selection, for the selected model.
 
-## Per-class metrics
+## Per-class test metrics
 
 | Class | Precision | Recall | F1 | Support |
 |---|---:|---:|---:|---:|
-| positive | 0.4982 | 0.5635 | 0.5288 | 717 |
-| negative | 0.6506 | 0.7791 | 0.7091 | 1023 |
-| neutral | 0.7735 | 0.6284 | 0.6934 | 2185 |
-| question | 0.2587 | 0.5977 | 0.3611 | 87 |
+| positive | 0.4982 | 0.5704 | 0.5319 | 717 |
+| negative | 0.6525 | 0.7781 | 0.7098 | 1023 |
+| neutral | 0.7730 | 0.6279 | 0.6929 | 2185 |
+| question | 0.2551 | 0.5747 | 0.3534 | 87 |
 
-## Confusion matrix summary
+## Test confusion matrix summary
 
-2626/4012 correct; largest confusion is neutral → positive (348 reviews).
+2627/4012 correct; largest confusion is neutral → positive (353 reviews).
 
 ## Known failure modes
 
