@@ -1,3 +1,6 @@
+import json
+
+import pytest
 from fastapi.testclient import TestClient
 
 from src.api.main import create_app
@@ -210,3 +213,60 @@ def test_serves_built_frontend_without_shadowing_api_routes(tmp_path):
     assert asset.text == "console.log('ready')"
     assert health.status_code == 200
     assert health.json()["status"] == "ok"
+
+
+def make_default_limit_client(tmp_path) -> tuple[TestClient, Settings]:
+    settings = Settings(
+        _env_file=None,
+        app_env="test",
+        frontend_dist_path=tmp_path / "missing",
+    )
+    app = create_app(settings=settings, predictor_factory=FakePredictor)
+    return TestClient(app), settings
+
+
+@pytest.mark.parametrize("ensure_ascii", [False, True], ids=["utf8", "escaped"])
+@pytest.mark.parametrize("character", ["ก", "😀"], ids=["thai", "emoji"])
+def test_default_limits_accept_a_maximum_size_batch(
+    tmp_path,
+    monkeypatch,
+    character,
+    ensure_ascii,
+):
+    monkeypatch.delenv("MAX_REQUEST_BYTES", raising=False)
+    client, settings = make_default_limit_client(tmp_path)
+    texts = [character * settings.max_text_length] * settings.max_batch_size
+    body = json.dumps({"texts": texts}, ensure_ascii=ensure_ascii).encode()
+
+    with client:
+        response = client.post(
+            "/predict-batch",
+            content=body,
+            headers={"Content-Type": "application/json"},
+        )
+
+    assert response.status_code == 200
+    assert len(response.json()["results"]) == settings.max_batch_size
+
+
+def test_default_byte_limit_still_rejects_an_oversized_body(tmp_path, monkeypatch):
+    monkeypatch.delenv("MAX_REQUEST_BYTES", raising=False)
+    client, settings = make_default_limit_client(tmp_path)
+
+    with client:
+        response = client.post(
+            "/predict-batch",
+            content=b" " * (settings.max_request_bytes + 1),
+        )
+
+    assert response.status_code == 413
+
+
+def test_request_byte_limit_follows_batch_limits_unless_set(monkeypatch):
+    monkeypatch.delenv("MAX_REQUEST_BYTES", raising=False)
+    default = Settings(_env_file=None)
+    larger = Settings(_env_file=None, max_batch_size=200)
+    explicit = Settings(_env_file=None, max_request_bytes=10)
+
+    assert larger.max_request_bytes > default.max_request_bytes
+    assert explicit.max_request_bytes == 10

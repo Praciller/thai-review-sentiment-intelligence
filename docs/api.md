@@ -60,6 +60,12 @@ Content-Type: application/json
 Batch requests preserve input order and accept 1-100 reviews. Each review is
 limited to 2,000 trimmed Unicode characters.
 
+The request-body limit is derived from those two limits, so a full batch always
+fits: 2,402,624 bytes by default. It allows 12 bytes per character because JSON
+clients may escape text (`\u0e01` is 6 bytes, an escaped emoji is 12), while raw
+UTF-8 Thai needs 3. Set `MAX_REQUEST_BYTES` only to override it. Larger bodies
+get `413` with code `request_too_large`.
+
 ## Governance Endpoints
 
 ```http
