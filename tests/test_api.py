@@ -1,3 +1,4 @@
+import asyncio
 import json
 
 import pytest
@@ -270,3 +271,82 @@ def test_request_byte_limit_follows_batch_limits_unless_set(monkeypatch):
 
     assert larger.max_request_bytes > default.max_request_bytes
     assert explicit.max_request_bytes == 10
+
+
+def _chunks(body: bytes, size: int = 16):
+    for start in range(0, len(body), size):
+        yield body[start : start + size]
+
+
+def test_chunked_body_over_the_limit_is_rejected_without_echoing_it():
+    client, _ = make_client(max_request_bytes=60)
+    text = "บริการดี"
+    body = json.dumps({"text": text}, ensure_ascii=False).encode() + b" " * 60
+
+    with client:
+        response = client.post(
+            "/predict",
+            content=_chunks(body),
+            headers={"Content-Type": "application/json"},
+        )
+
+    assert "content-length" not in response.request.headers
+    assert response.request.headers["transfer-encoding"] == "chunked"
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "request_too_large"
+    assert text not in response.text
+
+
+def test_chunked_body_at_the_limit_is_accepted():
+    body = json.dumps({"text": "บริการดี"}, ensure_ascii=False).encode()
+    client, _ = make_client(max_request_bytes=len(body))
+
+    with client:
+        response = client.post(
+            "/predict",
+            content=_chunks(body),
+            headers={"Content-Type": "application/json"},
+        )
+
+    assert response.status_code == 200
+    assert response.json()["text"] == "บริการดี"
+
+
+@pytest.mark.parametrize("declared", [None, b"5"], ids=["chunked", "understated"])
+def test_reading_stops_once_received_bytes_pass_the_limit(declared):
+    client, _ = make_client(max_request_bytes=25)
+    received = 0
+    sent = []
+
+    async def receive():
+        nonlocal received
+        received += 1
+        if received > 10:
+            return {"type": "http.request", "body": b"", "more_body": False}
+        return {"type": "http.request", "body": b"x" * 10, "more_body": True}
+
+    async def send(message):
+        sent.append(message)
+
+    headers = [(b"content-type", b"application/json")]
+    if declared:
+        headers.append((b"content-length", declared))
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": "/predict",
+        "raw_path": b"/predict",
+        "query_string": b"",
+        "root_path": "",
+        "headers": headers,
+        "client": ("test", 1),
+        "server": ("test", 80),
+    }
+
+    asyncio.run(client.app(scope, receive, send))
+
+    assert sent[0]["status"] == 413
+    assert received == 3

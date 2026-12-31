@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, field_validator
 
+from src.api.request_limits import RequestSizeLimitMiddleware
 from src.evaluation.explanations import explain_prediction
 from src.evaluation.model_governance import build_governance_summary
 from src.evaluation.monitoring import sample_summary
@@ -166,24 +167,19 @@ def create_app(
         allow_headers=["Content-Type"],
     )
 
-    @app.middleware("http")
-    async def enforce_request_size(request: Request, call_next):
-        content_length = request.headers.get("content-length")
-        if (
-            content_length
-            and content_length.isdigit()
-            and int(content_length) > resolved_settings.max_request_bytes
-        ):
-            return JSONResponse(
-                status_code=413,
-                content=ErrorResponse(
-                    error=ErrorDetail(
-                        code="request_too_large",
-                        message="request body exceeds configured limit",
-                    )
-                ).model_dump(),
-            )
-        return await call_next(request)
+    app.add_middleware(
+        RequestSizeLimitMiddleware,
+        max_bytes=resolved_settings.max_request_bytes,
+        too_large_response=JSONResponse(
+            status_code=413,
+            content=ErrorResponse(
+                error=ErrorDetail(
+                    code="request_too_large",
+                    message="request body exceeds configured limit",
+                )
+            ).model_dump(),
+        ),
+    )
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_request: Request, _error: RequestValidationError):

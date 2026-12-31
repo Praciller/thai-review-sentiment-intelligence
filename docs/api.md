@@ -82,7 +82,8 @@ repository's synthetic fixture batch; they do not query private or live data.
 
 - Empty and whitespace-only text is rejected.
 - Text and batch sizes are bounded.
-- Declared request-body size is bounded.
+- Request-body size is bounded by the bytes received, so chunked requests
+  without `Content-Length` are covered too.
 - Validation and limit failures use structured error codes without echoing input.
 - Full review text is not logged by application code.
 - CORS accepts only comma-separated `FRONTEND_ORIGINS`.
