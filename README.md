@@ -33,17 +33,16 @@ The free Render instance may need about 50 seconds to wake after inactivity.
 
 ## Verified Quality
 
-Latest verification refresh: August 30, 2026:
+Latest verification refresh: December 31, 2026:
 
-- 57 backend tests passed on clean `origin/main`, covering data, inference,
-  governance, routing, explanations, monitoring, active learning, API
-  contracts, and guardrails.
+- 71 backend tests passed, covering data, inference, model selection, governance,
+  routing, explanations, monitoring, active learning, API contracts and limits,
+  and guardrails.
 - 5 frontend tests, ESLint, TypeScript, and the Vite production build passed.
-- Ruff checks, Python byte-compilation, repository guardrails, and whitespace
-  validation passed for this documentation refresh.
-- The latest merged-main GitHub Actions run passed the backend, frontend, and
-  deployment-image jobs. This documentation-only refresh did not retrain or
-  tune a model.
+- Python byte-compilation, repository guardrails, and whitespace validation
+  passed.
+- The baselines were retrained with unchanged settings to publish
+  validation-selected metrics. No model was tuned.
 - Docker/Compose and public Render smoke evidence is kept as historical
   evidence unless a current verification explicitly reruns those checks.
 

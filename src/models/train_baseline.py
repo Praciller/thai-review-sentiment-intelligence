@@ -294,8 +294,8 @@ def save_baseline_artifacts(
     report_sections = [
         "# Baseline Classification Reports",
         "",
-        "Candidates are compared on validation. Only the selected model is "
-        "scored on test.",
+        "Candidates are compared on validation. "
+        + "Only the selected model is scored on test.",
         "",
     ]
     for result in (*candidates.values(), test_result):
