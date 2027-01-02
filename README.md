@@ -20,7 +20,7 @@ turning predictions into operational insights in React.
 
 ## 30-Second Portfolio Review
 
-1. Scan the [model results](#model-results) and why macro F1 selected the model.
+1. Scan the [model results](#model-results) and why validation macro F1 selected the model.
 2. Review the [architecture](docs/architecture.md) and generated
    [error analysis](reports/error_analysis.md).
 3. Try the [live demo](https://thai-review-sentiment-intelligence.onrender.com)
@@ -33,17 +33,16 @@ The free Render instance may need about 50 seconds to wake after inactivity.
 
 ## Verified Quality
 
-Latest verification refresh: August 30, 2026:
+Latest verification refresh: December 31, 2026:
 
-- 57 backend tests passed on clean `origin/main`, covering data, inference,
-  governance, routing, explanations, monitoring, active learning, API
-  contracts, and guardrails.
+- 71 backend tests passed, covering data, inference, model selection, governance,
+  routing, explanations, monitoring, active learning, API contracts and limits,
+  and guardrails.
 - 5 frontend tests, ESLint, TypeScript, and the Vite production build passed.
-- Ruff checks, Python byte-compilation, repository guardrails, and whitespace
-  validation passed for this documentation refresh.
-- The latest merged-main GitHub Actions run passed the backend, frontend, and
-  deployment-image jobs. This documentation-only refresh did not retrain or
-  tune a model.
+- Python byte-compilation, repository guardrails, and whitespace validation
+  passed.
+- The baselines were retrained with unchanged settings to publish
+  validation-selected metrics. No model was tuned.
 - Docker/Compose and public Render smoke evidence is kept as historical
   evidence unless a current verification explicitly reruns those checks.
 
@@ -219,23 +218,35 @@ Open <http://127.0.0.1:5000>. Tracking remains local; `mlflow.db` and
 
 ## Model Results
 
-Shared test set, seed 42:
+Candidates are compared on the validation split (4,012 reviews, seed 42):
 
 | Model | Accuracy | Macro F1 | Weighted F1 | Notes |
 |---|---:|---:|---:|---|
-| TF-IDF + Logistic Regression | 0.6545 | **0.5731** | 0.6608 | Selected by macro F1 |
-| TF-IDF + Linear SVM | **0.7116** | 0.5305 | **0.6909** | Calibrated probabilities |
+| TF-IDF + Logistic Regression | 0.6625 | **0.5854** | 0.6692 | Selected by validation macro F1 |
+| TF-IDF + Linear SVM | **0.7066** | 0.5151 | **0.6858** | Calibrated probabilities |
 | WangchanBERTa Fine-tuned | Not run | Not run | Not run | Debug pipeline verified; full benchmark pending |
+
+Only the selected model is then scored on the separate test split (4,012 reviews):
+
+| Selected model | Accuracy | Macro F1 | Weighted F1 |
+|---|---:|---:|---:|
+| TF-IDF + Logistic Regression | 0.6548 | **0.5720** | 0.6611 |
 
 Accuracy alone favors the majority-heavy SVM. Macro F1 selects Logistic
 Regression because it balances performance across all four labels.
-The table records the Windows verification run. The Linux production image
-reproduced the same model selection with 0.5720 macro F1; small last-digit
-variation is expected across numerical backends.
+
+**Why the published score changed.** Earlier versions chose the model by its
+test macro F1 and reported that same score (0.5731), so the test split was not
+independent evidence. Selection now uses validation only. The same model still
+wins, so the small drop to 0.5720 does not come from the new selection rule: the
+old number came from a Windows run, and the old code also gives 0.5720 on Linux,
+where the production image is built. Both candidates' test scores had already
+been seen before this change, so treat 0.5720 as a corrected estimate, not as a
+score on never-used data.
 
 ## Robustness challenge evaluation
 
-The **Wisesight held-out evaluation** above is the model-selection and final-test evidence. The separate [Thai sentiment robustness challenge report](reports/robustness_challenge.md) uses 27 manually authored, synthetic examples across 9 slices covering negation, code switching, slang, emphasis, questions, mixed sentiment, length, spelling variation, and defensible sarcasm-like cases.
+The **Wisesight evaluation** above is the model-selection (validation) and final (test) evidence. The separate [Thai sentiment robustness challenge report](reports/robustness_challenge.md) uses 27 manually authored, synthetic examples across 9 slices covering negation, code switching, slang, emphasis, questions, mixed sentiment, length, spelling variation, and defensible sarcasm-like cases.
 
 This challenge set is frozen diagnostic evidence only: it is not training,
 hyperparameter-tuning, or model-selection data, and contains no scraped
@@ -350,7 +361,7 @@ API from one FastAPI process. No model binary is committed to Git.
 
 ## Error Analysis
 
-The selected baseline made 1,386 errors across 4,012 test reviews (34.5%).
+The selected baseline made 1,385 errors across 4,012 test reviews (34.5%).
 Generated analysis covers confused label pairs, error rate by length, and hard
 examples. See [error-analysis documentation](docs/error_analysis.md) and
 [generated report](reports/error_analysis.md).

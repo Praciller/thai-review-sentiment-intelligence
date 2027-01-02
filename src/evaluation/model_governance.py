@@ -19,6 +19,8 @@ FAILURE_MODES = ("sarcasm", "slang", "code-switching", "mixed sentiment", "quest
 class GovernanceSummary:
     selected_production_model: str
     selection_metric: str
+    selection_split: str
+    selection_score: float
     accuracy: float
     macro_f1: float
     per_class_metrics: dict[str, dict[str, float]]
@@ -36,14 +38,19 @@ def build_governance_summary(
 ) -> GovernanceSummary:
     payload = json.loads(metrics_path.read_text(encoding="utf-8"))
     selected = payload["best_model"]
-    metrics = payload["models"][selected]
+    metrics = payload["test"][selected]
+    selection = payload["selection"]
     labels = metrics["labels"]
     matrix = metrics["confusion_matrix"]
     fixtures = json.loads(FIXTURES_PATH.read_text(encoding="utf-8"))
     demo_results = DemoPredictor().predict([row["text"] for row in fixtures])
     return GovernanceSummary(
         selected_production_model=selected,
-        selection_metric="macro_f1",
+        selection_metric=selection["metric"],
+        selection_split=selection["split"],
+        selection_score=float(
+            payload[selection["split"]][selected][selection["metric"]]
+        ),
         accuracy=float(metrics["accuracy"]),
         macro_f1=float(metrics["macro_f1"]),
         per_class_metrics=_per_class_metrics(labels, matrix),
@@ -86,14 +93,15 @@ def render_report(summary: GovernanceSummary) -> str:
         "# Model Governance",
         "",
         f"- Selected production model: `{summary.selected_production_model}`",
-        f"- Selection metric: `{summary.selection_metric}` ({summary.macro_f1:.4f})",
-        f"- Accuracy: {summary.accuracy:.4f}",
+        f"- Selected by: {summary.selection_split} `{summary.selection_metric}` ({summary.selection_score:.4f})",
+        f"- Test macro F1: {summary.macro_f1:.4f}",
+        f"- Test accuracy: {summary.accuracy:.4f}",
         f"- Human-review threshold: {summary.human_review_threshold:.2f}",
         f"- Low-confidence synthetic review count: {summary.low_confidence_review_count}",
         "",
-        "Macro F1 is the selection metric because each sentiment class contributes equally despite strong class imbalance. Accuracy favors the majority-heavy SVM, while macro F1 better exposes weak minority-class behavior.",
+        "Macro F1 is the selection metric because each sentiment class contributes equally despite strong class imbalance. Accuracy favors the majority-heavy SVM, while macro F1 better exposes weak minority-class behavior. The test split is scored only after selection, for the selected model.",
         "",
-        "## Per-class metrics",
+        "## Per-class test metrics",
         "",
         "| Class | Precision | Recall | F1 | Support |",
         "|---|---:|---:|---:|---:|",
@@ -102,7 +110,7 @@ def render_report(summary: GovernanceSummary) -> str:
         lines.append(f"| {label} | {values['precision']:.4f} | {values['recall']:.4f} | {values['f1']:.4f} | {values['support']} |")
     lines.extend([
         "",
-        "## Confusion matrix summary",
+        "## Test confusion matrix summary",
         "",
         summary.confusion_matrix_summary,
         "",

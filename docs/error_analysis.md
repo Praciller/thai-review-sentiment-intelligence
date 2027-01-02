@@ -14,7 +14,7 @@ Outputs:
 
 ## Current Baseline Observations
 
-The selected Logistic Regression baseline made 1,386 errors across 4,012 test
+The selected Logistic Regression baseline made 1,385 errors across 4,012 test
 reviews, an error rate of 34.5%.
 
 Expected difficult cases include:

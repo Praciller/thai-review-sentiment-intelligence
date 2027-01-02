@@ -4,8 +4,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# JSON may escape one character as a surrogate pair such as "\ud83d\ude00".
+# Raw UTF-8 needs less: 3 bytes for Thai and 4 for emoji.
+MAX_JSON_BYTES_PER_CHARACTER = 12
+JSON_BYTES_PER_ITEM = 16
+JSON_ENVELOPE_BYTES = 1_024
 
 
 class Settings(BaseSettings):
@@ -23,8 +29,21 @@ class Settings(BaseSettings):
     frontend_origins: str = "http://localhost:5173"
     max_text_length: int = 2_000
     max_batch_size: int = 100
-    max_request_bytes: int = 250_000
+    # Unset means: large enough for any batch that the two limits above allow.
+    max_request_bytes: int | None = None
     human_review_threshold: float = 0.7
+
+    @model_validator(mode="after")
+    def derive_max_request_bytes(self) -> Settings:
+        if self.max_request_bytes is None:
+            item_bytes = (
+                self.max_text_length * MAX_JSON_BYTES_PER_CHARACTER
+                + JSON_BYTES_PER_ITEM
+            )
+            self.max_request_bytes = (
+                self.max_batch_size * item_bytes + JSON_ENVELOPE_BYTES
+            )
+        return self
 
     @field_validator("model_backend")
     @classmethod

@@ -28,17 +28,32 @@ CONFUSION_MATRIX_PATH = Path("reports/confusion_matrix.png")
 def _load_model_metrics(
     baseline_path: Path,
     transformer_path: Path,
-) -> dict[str, dict[str, Any]]:
-    models: dict[str, dict[str, Any]] = {}
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+    """Return validation metrics and test metrics, each keyed by model."""
+    validation: dict[str, dict[str, Any]] = {}
+    test: dict[str, dict[str, Any]] = {}
     if baseline_path.exists():
         baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
-        models.update(baseline.get("models", {}))
+        _require_split_metrics(baseline, baseline_path)
+        validation.update(baseline["validation"])
+        test.update(baseline["test"])
     if transformer_path.exists():
         transformer = json.loads(transformer_path.read_text(encoding="utf-8"))
-        models["wangchanberta"] = transformer
-    if not models:
+        _require_split_metrics(transformer, transformer_path)
+        validation["wangchanberta"] = transformer["validation"]
+        test["wangchanberta"] = transformer["test"]
+    if not validation:
         raise FileNotFoundError("no model metric artifacts were found")
-    return models
+    return validation, test
+
+
+def _require_split_metrics(payload: dict[str, Any], path: Path) -> None:
+    missing = {"validation", "test"} - set(payload)
+    if missing:
+        raise ValueError(
+            f"{path} has no {' or '.join(sorted(missing))} metrics; "
+            "retrain the model to regenerate it"
+        )
 
 
 def _load_predictions_for_model(
@@ -94,13 +109,13 @@ def generate_model_comparison(
     report_path: Path = COMPARISON_REPORT_PATH,
     confusion_matrix_path: Path = CONFUSION_MATRIX_PATH,
 ) -> str:
-    models = _load_model_metrics(
+    validation, test = _load_model_metrics(
         baseline_metrics_path,
         transformer_metrics_path,
     )
     best_model = max(
-        models,
-        key=lambda name: (models[name]["macro_f1"], name),
+        validation,
+        key=lambda name: (validation[name]["macro_f1"], name),
     )
     notes = {
         "logistic_regression": "TF-IDF baseline",
@@ -110,10 +125,12 @@ def generate_model_comparison(
     lines = [
         "# Model Comparison",
         "",
+        "## Validation split (used for selection)",
+        "",
         "| Model | Accuracy | Macro F1 | Weighted F1 | Notes |",
         "|---|---:|---:|---:|---|",
     ]
-    for model_name, metrics in models.items():
+    for model_name, metrics in validation.items():
         lines.append(
             f"| {model_name} | {metrics['accuracy']:.4f} | "
             f"{metrics['macro_f1']:.4f} | {metrics['weighted_f1']:.4f} | "
@@ -122,7 +139,17 @@ def generate_model_comparison(
     lines.extend(
         [
             "",
-            f"Best model by macro F1: **{best_model}**.",
+            f"Best model by validation macro F1: **{best_model}**.",
+            "",
+            "## Test split (selected model only)",
+            "",
+            "| Model | Accuracy | Macro F1 | Weighted F1 |",
+            "|---|---:|---:|---:|",
+            f"| {best_model} | {test[best_model]['accuracy']:.4f} | "
+            f"{test[best_model]['macro_f1']:.4f} | "
+            f"{test[best_model]['weighted_f1']:.4f} |",
+            "",
+            "Test scores play no part in the selection.",
             "",
             "All entries use the shared split manifest at "
             "`data/processed/split_manifest.csv`.",
